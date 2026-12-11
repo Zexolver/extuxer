@@ -45,17 +45,22 @@ Only what every client can offer, so a plugin behaves the same everywhere:
 Plugins are sandboxed: a plugin sees only what the API hands it. It never gets your token,
 your files or the network unless the API offers that and you allowed it.
 
-## BetterFluxer and Reflux plugins
+## The Extuxer section in settings
 
-[BetterFluxer](https://github.com/RoxyBoxxy/BetterFluxer) and
-[Reflux](https://github.com/Its3rr0rsWRLD/Reflux) are injectors for the Fluxer desktop app
-(Electron). Their plugins are JavaScript that patches that app's web page, so they work only
-there and can't be converted automatically in general:
+Like Vencord's section in Discord's settings, every host adds an **Extuxer** section to its
+client's settings. The section looks and works the same everywhere, drawn in each client's
+own style:
 
-- plugins that restyle or add to the page (most of them) need that page;
-- plugins that work on data (gateway events, messages, settings, storage) could run through a
-  compatibility plugin later: a `.wasm` carrying a small JavaScript engine and offering the
-  parts of their API that make sense everywhere. Porting one by hand is usually a few lines.
+- **Plugins**: the plugins installed, each with an on/off switch, its description, author and
+  version, and the permissions it was given (which can be taken back).
+- **A plugin's settings**: each plugin can declare settings (switches, choices, text,
+  numbers); the host draws them from that declaration, so plugins need no drawing code.
+- **Add a plugin**: from a file or a link, showing its manifest and the permissions it asks
+  for before it is turned on.
+- **Extuxer itself**: its version and the API version the host offers.
+
+Plugins are made for extuxer: there is no compatibility layer for BetterFluxer or Reflux
+plugins, which are written against the Fluxer desktop app's web page.
 
 ## License
 

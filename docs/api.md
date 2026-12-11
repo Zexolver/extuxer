@@ -22,6 +22,8 @@ built in as a custom section named `extuxer`, holding JSON:
 ```
 
 The host shows the manifest when a plugin is added and asks for the permissions it lists.
+Every host has an **Extuxer** section in its client's settings, with the plugins, their
+settings, and adding plugins (see the README).
 
 ## Talking to the host
 
