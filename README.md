@@ -5,7 +5,7 @@ Fluxer client that hosts extuxer**, whether a desktop app, iOS or Android, a ter
 like [termiflux](https://github.com/Zexolver/termiflux), or the web app through a browser
 extension.
 
-> **Design stage.** The API below is a draft; nothing here is stable yet.
+> **Version 1 of the API is in use** (termiflux runs it). It may still change before 1.0.
 
 ## How
 
@@ -18,12 +18,17 @@ An extuxer plugin is a WebAssembly module. WebAssembly runs the same everywhere:
 | Browser extension (Fluxer's web app) | the browser's own WebAssembly |
 
 A client becomes a **host** by offering the extuxer API to plugins: a small set of calls
-(events in, actions out) described in [docs/api.md](docs/api.md). This repo will hold:
+(events in, actions out) described in [docs/api.md](docs/api.md). This repo holds:
 
-- **the API spec**, versioned, so plugins and hosts agree on what they can rely on;
-- **host libraries**: a Rust crate (for termiflux and other Rust clients, and mobile apps
-  through it) and a JavaScript one (for the browser extension and Electron clients);
-- **a Rust SDK** for writing plugins, and example plugins.
+- **[the API spec](docs/api.md)**, versioned, so plugins and hosts agree on what they can
+  rely on;
+- **`extuxer`** ([crates/extuxer](crates/extuxer)): the Rust SDK for writing plugins;
+- **`extuxer-host`** ([crates/extuxer-host](crates/extuxer-host)): runs plugins in a Rust
+  client (termiflux, and mobile apps through it), with wasmi and a fuel limit per call;
+- planned: a JavaScript host, for a browser extension and Electron clients.
+
+Plugins themselves, a template to start from included, are in
+[extuxer-plugins](https://github.com/Zexolver/extuxer-plugins).
 
 Plugins can be written in any language that builds to WebAssembly: Rust (with the SDK), Zig,
 C, AssemblyScript, and others.

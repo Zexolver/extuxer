@@ -1,86 +1,95 @@
-# extuxer plugin API (draft)
+# extuxer plugin API, version 1
 
-Nothing here is stable. This is the shape the first version aims for. A **host** is any
-Fluxer client that runs extuxer plugins (desktop, mobile, terminal, browser extension); every
-host offers the same calls, so a plugin needs no changes from one client to another.
+A **plugin** is a WebAssembly module (`wasm32-unknown-unknown`, no WASI). A **host** is a
+Fluxer client that runs plugins. Every host offers the same API, so a plugin runs unchanged
+in any of them. Everything that crosses between the two is JSON (UTF-8) in the plugin's
+memory.
 
-## A plugin
+## The manifest
 
-A plugin is a WebAssembly module (`wasm32-unknown-unknown`, no WASI needed) with a manifest
-built in as a custom section named `extuxer`, holding JSON:
+A custom section named `extuxer` holds the plugin's manifest:
 
 ```json
 {
-  "id": "pronouns",
-  "name": "Pronouns in chat",
+  "id": "platform-indicators",
+  "name": "Platform Indicators",
   "version": "1.0.0",
-  "author": "someone",
-  "description": "Shows people's pronouns next to their names.",
+  "author": "Zexolver",
+  "description": "Shows whether people are on a phone or a computer.",
   "api": 1,
-  "permissions": ["profiles"]
+  "permissions": [],
+  "settings": [
+    { "key": "messages", "label": "Next to names in messages", "kind": "bool", "default": true },
+    { "key": "style", "label": "Look", "kind": "choice", "choices": ["emoji", "text"], "default": "emoji" },
+    { "key": "greeting", "label": "Greeting", "kind": "text", "default": "hi" }
+  ]
 }
 ```
 
-The host shows the manifest when a plugin is added and asks for the permissions it lists.
-Every host has an **Extuxer** section in its client's settings, with the plugins, their
-settings, and adding plugins (see the README).
+- `id`: lowercase letters, digits and `-`; unique among plugins.
+- `api`: the API version the plugin was written for (1).
+- `permissions`: what the plugin needs beyond the basics (below). The host asks before
+  turning the plugin on.
+- `settings`: what the user can set. The host shows them in its **Extuxer** section of
+  settings, from this declaration (the plugin draws nothing itself). Kinds: `bool`, `choice`
+  (with `choices`), `text`.
 
-## Talking to the host
+## What the plugin exports
 
-Everything crosses as JSON in the plugin's memory: simple to support from any language and
-from any host (Rust, JavaScript, Kotlin, Swift), and fast enough for chat.
-
-What the plugin exports:
-
-| Export | Called |
+| Export | |
 |---|---|
-| `ext_alloc(len: i32) -> i32` | to get memory for something the host hands over |
-| `ext_start()` | once, after loading |
-| `ext_event(ptr: i32, len: i32) -> i64` | for each event the plugin subscribed to; may answer (below) |
-| `ext_stop()` | before unloading |
+| `memory` | its memory |
+| `ext_alloc(len: i32) -> i32` | room for `len` bytes the host is about to write |
+| `ext_event(ptr: i32, len: i32) -> i64` | an event (JSON at `ptr`, `len` bytes); the answer, packed, or 0 for none |
+| `ext_start()` | optional: called once, after loading |
 
-What every host offers (imports, module `extuxer`):
+An answer is packed in an `i64` as `ptr << 32 | len`: JSON the plugin wrote in its memory.
 
-| Import | Does |
+## What the host offers
+
+Imports from the module `extuxer`:
+
+| Import | |
 |---|---|
-| `subscribe(ptr, len)` | names the events wanted (`message_create`, `command`, `render_message`, …) |
-| `register_command(ptr, len)` | adds a `/command` with its description |
-| `setting_get(ptr, len) -> i64` / `setting_schema(ptr, len)` | the plugin's settings, shown in the host's plugin settings |
-| `store_get` / `store_set` | a small private key-value store |
-| `host_info() -> i64` | which client this is, and what it can draw (colours, pictures…) |
-| `log(level, ptr, len)` | to the host's log |
-| `send_message(ptr, len)` | *permission `send`*: sends a message |
-| `http_request(ptr, len) -> i64` | *permission `net:<host>`*: a web request to a named host |
+| `call(ptr: i32, len: i32) -> i64` | a request to the host (JSON); its answer, packed, or 0 |
+| `log(level: i32, ptr: i32, len: i32)` | a line for the host's log (0 error, 1 warning, 2 info, 3 debug) |
 
-`i64` answers pack a pointer and a length (high and low 32 bits) of JSON the plugin wrote.
+Requests through `call` are `{"call": name, ...}`:
 
-## Events (first set)
+| `call` | Answer |
+|---|---|
+| `host` | `{"name": "termiflux", "version": "0.1.0", "api": 1, "draws": ["text", "color"]}` |
+| `subscribe`, with `events: [names]` | `true`: only these events are sent from then on |
+| `setting`, with `key` | the setting's value (its default if never set) |
+| `store_get`, with `key` | what was stored, or `null` |
+| `store_set`, with `key`, `value` | `true` (the store is the plugin's own, kept by the host) |
+| `send_message`, with `channel_id`, `content` | `true`, if the plugin has the `send_messages` permission |
 
-- `message_create`, `message_update`, `message_delete`: the message as Fluxer's API gives it.
-- `typing_start`, `channel_select`.
-- `command`: one of the plugin's commands was run, with its arguments.
-- `render_message`: a message is about to be drawn. The plugin may answer with changes:
-  text to add before or after the author's name or the message, and styles (colour, bold,
-  italic) for parts of it. Each host draws these its own way (a terminal with its colours and
-  attributes, a graphical client with its own styling).
+## Events
 
-## Libraries in this repo (planned)
+The host calls `ext_event` with `{"event": name, "data": {...}}`. A plugin gets only the
+events it subscribed to.
 
-- `extuxer` (Rust): the plugin SDK. It wraps the above, so a plugin is a few lines.
-- `extuxer-host` (Rust): runs plugins with wasmi, for Rust clients (termiflux) and for mobile
-  apps through it.
-- `extuxer-host` (JavaScript): runs plugins with the browser's WebAssembly, for a browser
-  extension on Fluxer's web app and for Electron clients.
+| Event | Data | Answer |
+|---|---|---|
+| `ready` | `{"me": id, "presences": [presence…]}` | — |
+| `presence_update` | a presence | — |
+| `message_create` | `{"message": message}` | — |
+| `decorate_name` | `{"user_id": id, "context": "message" \| "member_list" \| "dm_list" \| "profile"}` | a decoration |
+| `setting_changed` | `{"key": key, "value": value}` | — |
 
-```rust
-use extuxer::*;
+A **presence** is `{"user_id": id, "status": "online" \| "idle" \| "dnd" \| "offline",
+"mobile": bool}`. A **message** is `{"id", "channel_id", "author_id", "content"}`.
 
-plugin! {
-    id: "shrug", name: "Shrug", version: "1.0.0",
-}
+A **decoration** is shown by the host next to a person's name, in its own way (a terminal
+in its colours, a graphical client as small labels):
 
-#[command(description = "Adds ¯\\_(ツ)_/¯ to your message")]
-fn shrug(args: &str) -> Reply {
-    Reply::send(format!("{args} ¯\\_(ツ)_/¯"))
-}
+```json
+{ "after": [{ "text": "📱", "color": "#3ba55c", "hint": "On a phone" }], "before": [] }
 ```
+
+## Limits
+
+Hosts run plugins in a sandbox: a plugin reaches nothing but the calls above. Each call into
+a plugin has a fuel limit (the host's choice; termiflux allows 50 million instructions), so a
+stuck plugin is stopped instead of freezing the client. A plugin that traps is turned off.

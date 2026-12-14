@@ -1,0 +1,10 @@
+[package]
+name = "extuxer"
+description = "Write extuxer plugins (cross-client WebAssembly plugins for Fluxer) in Rust"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+serde_json = "1"

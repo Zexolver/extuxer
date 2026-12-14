@@ -1,0 +1,17 @@
+[package]
+name = "extuxer-host"
+description = "Run extuxer plugins (cross-client WebAssembly plugins for Fluxer) in a Rust client"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+# Pure Rust and interpreted: the same everywhere a client runs, iOS included.
+wasmi = { version = "2.0.5", default-features = false, features = ["std", "validate", "stable", "auto-dispatch"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+wat = "1"
+
